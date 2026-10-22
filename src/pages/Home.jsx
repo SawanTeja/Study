@@ -1,13 +1,47 @@
 import React from 'react';
-import { Code, Database, Layers, LayoutTemplate, Monitor } from 'lucide-react';
+import { Code, Database, Layers, LayoutTemplate, Monitor, Bot, Terminal, Cpu } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-const FEATURES = [
-  { title: 'Operating Systems', desc: 'OS Fundamentals, System Calls, Process Management', icon: <Monitor size={24} />, path: '/topic/OS/intro-to-os', filePath: '/content/OS/intro-to-os.md' },
-  { title: 'DSA', desc: 'Master Data Structures & Algorithms', icon: <Layers size={24} />, path: '/topic/DSA/arrays', filePath: '/content/DSA/arrays.md' },
-  { title: 'OOP', desc: 'Object Oriented Principles & Design Patterns', icon: <Code size={24} />, path: '/topic/OOP/oop-fundamentals', filePath: '/content/OOP/oop-fundamentals.md' },
-  { title: 'DBMS', desc: 'Database Management Systems & SQL', icon: <Database size={24} />, path: '/topic/DBMS/dbms-fundamentals', filePath: '/content/DBMS/dbms-fundamentals.md' },
-  { title: 'Projects', desc: 'In-depth project guides & architecture', icon: <LayoutTemplate size={24} />, path: '/topic/Projects/e-commerce-platform', filePath: '/content/Projects/ecommerce.md' },
+const CATEGORIES = [
+  { title: 'Operating Systems', desc: 'OS Fundamentals, System Calls, Process Management & Virtual Memory', icon: <Monitor size={22} />, path: '/topic/OS/intro-to-os', filePath: '/content/OS/intro-to-os.md' },
+  { title: 'Data Structures & Algorithms', desc: 'Master Data Structures & Algorithms with real-world problems', icon: <Layers size={22} />, path: '/topic/DSA/arrays', filePath: '/content/DSA/arrays.md' },
+  { title: 'Object Oriented Programming', desc: 'Object Oriented Principles, SOLID, Design Patterns & Generics', icon: <Code size={22} />, path: '/topic/OOP/oop-fundamentals', filePath: '/content/OOP/oop-fundamentals.md' },
+  { title: 'Database Management', desc: 'Relational Models, SQL, Indexing, Transactions & DB Internals', icon: <Database size={22} />, path: '/topic/DBMS/dbms-fundamentals', filePath: '/content/DBMS/dbms-fundamentals.md' },
+];
+
+const PROJECTS = [
+  { 
+    title: 'Web Scraper & AI Tracker', 
+    tag: 'New Project', 
+    desc: 'Autonomous multi-ATS scraper (30+ providers), deterministic 0-token pre-filter, Groq LPU multi-key rotation, and Linux GTK4 GUI.', 
+    icon: <Bot size={22} />, 
+    path: '/topic/Projects/webscraper-module-01-system-architecture', 
+    filePath: '/content/Projects/WebScraper/01_system_architecture_and_data_flow.md' 
+  },
+  { 
+    title: 'FluxDrop P2P Engine', 
+    tag: 'Systems C++', 
+    desc: 'High-performance C++ peer-to-peer file transfer engine, custom binary protocol, Boost.Asio network abstraction, and libsodium cryptography.', 
+    icon: <Terminal size={22} />, 
+    path: '/topic/Projects/fluxdrop-module-01-architecture-overview', 
+    filePath: '/content/Projects/FluxDrop/01_architecture_and_overview.md' 
+  },
+  { 
+    title: 'Plannify Productivity OS', 
+    tag: 'Full-Stack', 
+    desc: 'Modern task & habit management platform with delta synchronization, Google Drive cloud backup, and interactive dashboards.', 
+    icon: <Cpu size={22} />, 
+    path: '/topic/Projects/plannify-frontend-module-1', 
+    filePath: '/content/Projects/Plannify/frontend/01_CORE_ARCHITECTURE_AND_NAVIGATION.md' 
+  },
+  { 
+    title: 'EMPLO AI Platform', 
+    tag: 'AI Architecture', 
+    desc: 'Real-time AI mock interview platform featuring streaming question generation, evaluation state machines, and microservice APIs.', 
+    icon: <LayoutTemplate size={22} />, 
+    path: '/topic/Projects/emplo-frontend-module-1', 
+    filePath: '/content/Projects/EMPLO/frontend/module1_overview.md' 
+  },
 ];
 
 export default function Home() {
@@ -15,25 +49,60 @@ export default function Home() {
 
   return (
     <div className="markdown-body">
-      <h1>Welcome to PrepMaster</h1>
+      <h1>PrepMaster Systems & Architecture Handbook</h1>
       <p>
-        Your all-in-one preparation guide for software engineering interviews. 
-        Select a topic from the sidebar or jump right into one of the core categories below.
+        Your comprehensive study guide for systems engineering, core computer science, and production-grade architectures. 
+        Select any topic from the sidebar or jump right into the deep-dive guides below.
       </p>
 
-      <div className="home-grid">
-        {FEATURES.map((feature, idx) => (
+      <h2 style={{ marginTop: '2.5rem', marginBottom: '1rem' }}>Featured Production Architectures</h2>
+      <div className="home-grid" style={{ marginTop: '1rem' }}>
+        {PROJECTS.map((project, idx) => (
           <div 
             key={idx} 
             className="feature-card" 
-            onClick={() => navigate(feature.path, { state: { filePath: feature.filePath } })}
+            onClick={() => navigate(project.path, { state: { filePath: project.filePath } })}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+              <div className="feature-icon" style={{ margin: 0 }}>
+                {project.icon}
+              </div>
+              {project.tag && (
+                <span style={{ 
+                  fontSize: '0.7rem', 
+                  fontWeight: 600, 
+                  padding: '0.2rem 0.5rem', 
+                  borderRadius: '1rem', 
+                  background: 'var(--accent-subtle)', 
+                  color: 'var(--accent)',
+                  border: '1px solid var(--accent-border)'
+                }}>
+                  {project.tag}
+                </span>
+              )}
+            </div>
+            <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.05rem' }}>{project.title}</h3>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: '1.45' }}>
+              {project.desc}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <h2 style={{ marginTop: '3rem', marginBottom: '1rem' }}>Core Computer Science Fundamentals</h2>
+      <div className="home-grid" style={{ marginTop: '1rem' }}>
+        {CATEGORIES.map((cat, idx) => (
+          <div 
+            key={idx} 
+            className="feature-card" 
+            onClick={() => navigate(cat.path, { state: { filePath: cat.filePath } })}
           >
             <div className="feature-icon">
-              {feature.icon}
+              {cat.icon}
             </div>
-            <h3 style={{ marginTop: 0 }}>{feature.title}</h3>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              {feature.desc}
+            <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.05rem' }}>{cat.title}</h3>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: '1.45' }}>
+              {cat.desc}
             </p>
           </div>
         ))}

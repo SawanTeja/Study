@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate, Link } from 'react-router-dom';
 import { SECTIONS, flattenItems } from '../components/Sidebar';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -9,6 +9,18 @@ import { useTheme } from '../context/ThemeContext';
 const Mermaid = React.lazy(() => import('../components/Mermaid'));
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
+
+const WEBSCRAPER_GUIDE_MAP = {
+  '01_system_architecture_and_data_flow.md': '/topic/Projects/webscraper-module-01-system-architecture',
+  '02_ats_direct_scraper_engine.md': '/topic/Projects/webscraper-module-02-ats-direct-scraper',
+  '03_browser_automation_and_stealth_engine.md': '/topic/Projects/webscraper-module-03-browser-stealth',
+  '04_deterministic_filtering_engine.md': '/topic/Projects/webscraper-module-04-deterministic-filtering',
+  '05_groq_ai_ranking_and_rotation_engine.md': '/topic/Projects/webscraper-module-05-groq-ai-ranking',
+  '06_concurrency_and_multithreading_engine.md': '/topic/Projects/webscraper-module-06-concurrency-multithreading',
+  '07_storage_and_database_engine.md': '/topic/Projects/webscraper-module-07-sqlite-storage',
+  '08_gui_and_event_driven_engine.md': '/topic/Projects/webscraper-module-08-gtk4-gui-engine',
+  '09_codebase_walkthrough_and_study_handbook.md': '/topic/Projects/webscraper-module-09-codebase-study-handbook',
+};
 
 function CodeBlock({ language, value, isDark }) {
   const [copied, setCopied] = useState(false);
@@ -124,9 +136,28 @@ export default function MarkdownViewer() {
         components={{
           a({node: _node, href, children, ...props}) {
             let targetHref = href || '';
+
             if (targetHref.startsWith('file:///home/sawan/Tejashvi/FluxDrop/')) {
               targetHref = targetHref.replace('file:///home/sawan/Tejashvi/FluxDrop/', 'https://github.com/SawanTeja/FluxDrop/blob/main/');
+            } else if (targetHref.startsWith('file:///home/sawan/Tejashvi/web-scraper-job-search/Guide/')) {
+              const filename = targetHref.split('/').pop().split('#')[0];
+              if (WEBSCRAPER_GUIDE_MAP[filename]) {
+                targetHref = WEBSCRAPER_GUIDE_MAP[filename];
+              } else {
+                targetHref = targetHref.replace('file:///home/sawan/Tejashvi/web-scraper-job-search/', 'https://github.com/SawanTeja/web-scraper-job-search/blob/main/');
+              }
+            } else if (targetHref.startsWith('file:///home/sawan/Tejashvi/web-scraper-job-search/')) {
+              targetHref = targetHref.replace('file:///home/sawan/Tejashvi/web-scraper-job-search/', 'https://github.com/SawanTeja/web-scraper-job-search/blob/main/');
             }
+
+            if (targetHref.startsWith('/')) {
+              return (
+                <Link to={targetHref} {...props}>
+                  {children}
+                </Link>
+              );
+            }
+
             const isExternal = targetHref.startsWith('http://') || targetHref.startsWith('https://');
             return (
               <a

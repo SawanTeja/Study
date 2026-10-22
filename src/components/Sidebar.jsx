@@ -357,6 +357,64 @@ export const SECTIONS = [
             ]
           }
         ]
+      },
+      {
+        name: 'Web Scraper & AI Tracker',
+        isGroup: true,
+        icon: <Folder size={16} />,
+        subsections: [
+          {
+            name: 'Scraper & AI Architecture',
+            icon: <Terminal size={15} />,
+            items: [
+              {
+                name: 'Module 01: System Architecture & Data Flow',
+                slug: 'webscraper-module-01-system-architecture',
+                path: '/content/Projects/WebScraper/01_system_architecture_and_data_flow.md'
+              },
+              {
+                name: 'Module 02: ATS Direct Scraper & Parser Engine',
+                slug: 'webscraper-module-02-ats-direct-scraper',
+                path: '/content/Projects/WebScraper/02_ats_direct_scraper_engine.md'
+              },
+              {
+                name: 'Module 03: Browser Automation & Stealth Engine',
+                slug: 'webscraper-module-03-browser-stealth',
+                path: '/content/Projects/WebScraper/03_browser_automation_and_stealth_engine.md'
+              },
+              {
+                name: 'Module 04: Deterministic Pre-Filtering Engine',
+                slug: 'webscraper-module-04-deterministic-filtering',
+                path: '/content/Projects/WebScraper/04_deterministic_filtering_engine.md'
+              },
+              {
+                name: 'Module 05: Groq AI Ranking & Rotation Engine',
+                slug: 'webscraper-module-05-groq-ai-ranking',
+                path: '/content/Projects/WebScraper/05_groq_ai_ranking_and_rotation_engine.md'
+              },
+              {
+                name: 'Module 06: Concurrency & Async Architecture',
+                slug: 'webscraper-module-06-concurrency-multithreading',
+                path: '/content/Projects/WebScraper/06_concurrency_and_multithreading_engine.md'
+              },
+              {
+                name: 'Module 07: High-Performance SQLite Storage',
+                slug: 'webscraper-module-07-sqlite-storage',
+                path: '/content/Projects/WebScraper/07_storage_and_database_engine.md'
+              },
+              {
+                name: 'Module 08: Linux Desktop GTK4 GUI Engine',
+                slug: 'webscraper-module-08-gtk4-gui-engine',
+                path: '/content/Projects/WebScraper/08_gui_and_event_driven_engine.md'
+              },
+              {
+                name: 'Module 09: Codebase Walkthrough & Study Guide',
+                slug: 'webscraper-module-09-codebase-study-handbook',
+                path: '/content/Projects/WebScraper/09_codebase_walkthrough_and_study_handbook.md'
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -366,7 +424,8 @@ export const SECTIONS = [
     category: 'Codebase',
     items: [
       { name: 'Forever Repository', repoOwner: 'SawanTeja', repoName: 'Forever', repoBranch: 'main' },
-      { name: 'FluxDrop Repository', repoOwner: 'SawanTeja', repoName: 'FluxDrop', repoBranch: 'main' }
+      { name: 'FluxDrop Repository', repoOwner: 'SawanTeja', repoName: 'FluxDrop', repoBranch: 'main' },
+      { name: 'Web Scraper Repository', repoOwner: 'SawanTeja', repoName: 'web-scraper-job-search', repoBranch: 'main' }
     ]
   }
 ];

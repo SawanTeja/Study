@@ -24,6 +24,7 @@ const directories = [
   './public/content/Projects/Plannify/frontend',
   './public/content/Projects/Plannify/backend',
   './public/content/Projects/FluxDrop',
+  './public/content/Projects/WebScraper',
 ];
 
 async function testDiagrams() {
