@@ -12,14 +12,15 @@ import { vscDarkPlus, oneLight } from 'react-syntax-highlighter/dist/esm/styles/
 
 const WEBSCRAPER_GUIDE_MAP = {
   '01_system_architecture_and_data_flow.md': '/topic/Projects/webscraper-module-01-system-architecture',
-  '02_ats_direct_scraper_engine.md': '/topic/Projects/webscraper-module-02-ats-direct-scraper',
-  '03_browser_automation_and_stealth_engine.md': '/topic/Projects/webscraper-module-03-browser-stealth',
-  '04_deterministic_filtering_engine.md': '/topic/Projects/webscraper-module-04-deterministic-filtering',
-  '05_groq_ai_ranking_and_rotation_engine.md': '/topic/Projects/webscraper-module-05-groq-ai-ranking',
-  '06_concurrency_and_multithreading_engine.md': '/topic/Projects/webscraper-module-06-concurrency-multithreading',
-  '07_storage_and_database_engine.md': '/topic/Projects/webscraper-module-07-sqlite-storage',
-  '08_gui_and_event_driven_engine.md': '/topic/Projects/webscraper-module-08-gtk4-gui-engine',
-  '09_codebase_walkthrough_and_study_handbook.md': '/topic/Projects/webscraper-module-09-codebase-study-handbook',
+  '02_libraries_internals_and_usage_guide.md': '/topic/Projects/webscraper-module-02-libraries-internals',
+  '03_ats_parsing_and_direct_ingestion_engine.md': '/topic/Projects/webscraper-module-03-ats-parsing-ingestion',
+  '04_company_discovery_and_massive_harvesting_engine.md': '/topic/Projects/webscraper-module-04-company-discovery-harvesting',
+  '05_browser_automation_and_stealth_engine.md': '/topic/Projects/webscraper-module-05-browser-stealth',
+  '06_deterministic_zero_token_filtering_engine.md': '/topic/Projects/webscraper-module-06-deterministic-filtering',
+  '07_ai_extraction_ranking_and_quota_engine.md': '/topic/Projects/webscraper-module-07-ai-extraction-ranking',
+  '08_concurrency_async_and_process_lifecycle_engine.md': '/topic/Projects/webscraper-module-08-concurrency-async-lifecycle',
+  '09_storage_sqlite_wal_and_persistence_engine.md': '/topic/Projects/webscraper-module-09-storage-sqlite-wal',
+  '10_gtk4_gui_and_end_to_end_study_handbook.md': '/topic/Projects/webscraper-module-10-gtk4-gui-handbook',
 };
 
 function CodeBlock({ language, value, isDark }) {
@@ -148,6 +149,15 @@ export default function MarkdownViewer() {
               }
             } else if (targetHref.startsWith('file:///home/sawan/Tejashvi/web-scraper-job-search/')) {
               targetHref = targetHref.replace('file:///home/sawan/Tejashvi/web-scraper-job-search/', 'https://github.com/SawanTeja/web-scraper-job-search/blob/main/');
+            } else if (topic?.startsWith('webscraper-')) {
+              if (targetHref.startsWith('./')) {
+                const [relFile, hash] = targetHref.slice(2).split('#');
+                if (WEBSCRAPER_GUIDE_MAP[relFile]) {
+                  targetHref = hash ? `${WEBSCRAPER_GUIDE_MAP[relFile]}#${hash}` : WEBSCRAPER_GUIDE_MAP[relFile];
+                }
+              } else if (targetHref.startsWith('../')) {
+                targetHref = `https://github.com/SawanTeja/web-scraper-job-search/blob/main/${targetHref.slice(3)}`;
+              }
             }
 
             if (targetHref.startsWith('/')) {

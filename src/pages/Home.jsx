@@ -13,7 +13,7 @@ const PROJECTS = [
   { 
     title: 'Web Scraper & AI Tracker', 
     tag: 'New Project', 
-    desc: 'Autonomous multi-ATS scraper (30+ providers), deterministic 0-token pre-filter, Groq LPU multi-key rotation, and Linux GTK4 GUI.', 
+    desc: 'Autonomous multi-ATS scraper (25+ patterns, 21 fetchers), 0-token pre-filter, Gemini & Groq multi-key AI ranking, SQLite WAL, and Linux GTK4 GUI.', 
     icon: <Bot size={22} />, 
     path: '/topic/Projects/webscraper-module-01-system-architecture', 
     filePath: '/content/Projects/WebScraper/01_system_architecture_and_data_flow.md' 

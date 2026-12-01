@@ -373,44 +373,49 @@ export const SECTIONS = [
                 path: '/content/Projects/WebScraper/01_system_architecture_and_data_flow.md'
               },
               {
-                name: 'Module 02: ATS Direct Scraper & Parser Engine',
-                slug: 'webscraper-module-02-ats-direct-scraper',
-                path: '/content/Projects/WebScraper/02_ats_direct_scraper_engine.md'
+                name: 'Module 02: Libraries Internals & Usage Guide',
+                slug: 'webscraper-module-02-libraries-internals',
+                path: '/content/Projects/WebScraper/02_libraries_internals_and_usage_guide.md'
               },
               {
-                name: 'Module 03: Browser Automation & Stealth Engine',
-                slug: 'webscraper-module-03-browser-stealth',
-                path: '/content/Projects/WebScraper/03_browser_automation_and_stealth_engine.md'
+                name: 'Module 03: ATS Parsing & Direct Ingestion',
+                slug: 'webscraper-module-03-ats-parsing-ingestion',
+                path: '/content/Projects/WebScraper/03_ats_parsing_and_direct_ingestion_engine.md'
               },
               {
-                name: 'Module 04: Deterministic Pre-Filtering Engine',
-                slug: 'webscraper-module-04-deterministic-filtering',
-                path: '/content/Projects/WebScraper/04_deterministic_filtering_engine.md'
+                name: 'Module 04: Company Discovery & Harvesting',
+                slug: 'webscraper-module-04-company-discovery-harvesting',
+                path: '/content/Projects/WebScraper/04_company_discovery_and_massive_harvesting_engine.md'
               },
               {
-                name: 'Module 05: Groq AI Ranking & Rotation Engine',
-                slug: 'webscraper-module-05-groq-ai-ranking',
-                path: '/content/Projects/WebScraper/05_groq_ai_ranking_and_rotation_engine.md'
+                name: 'Module 05: Browser Automation & Stealth',
+                slug: 'webscraper-module-05-browser-stealth',
+                path: '/content/Projects/WebScraper/05_browser_automation_and_stealth_engine.md'
               },
               {
-                name: 'Module 06: Concurrency & Async Architecture',
-                slug: 'webscraper-module-06-concurrency-multithreading',
-                path: '/content/Projects/WebScraper/06_concurrency_and_multithreading_engine.md'
+                name: 'Module 06: Deterministic Zero-Token Filtering',
+                slug: 'webscraper-module-06-deterministic-filtering',
+                path: '/content/Projects/WebScraper/06_deterministic_zero_token_filtering_engine.md'
               },
               {
-                name: 'Module 07: High-Performance SQLite Storage',
-                slug: 'webscraper-module-07-sqlite-storage',
-                path: '/content/Projects/WebScraper/07_storage_and_database_engine.md'
+                name: 'Module 07: AI Extraction, Ranking & Quota',
+                slug: 'webscraper-module-07-ai-extraction-ranking',
+                path: '/content/Projects/WebScraper/07_ai_extraction_ranking_and_quota_engine.md'
               },
               {
-                name: 'Module 08: Linux Desktop GTK4 GUI Engine',
-                slug: 'webscraper-module-08-gtk4-gui-engine',
-                path: '/content/Projects/WebScraper/08_gui_and_event_driven_engine.md'
+                name: 'Module 08: Concurrency, Async & Lifecycle',
+                slug: 'webscraper-module-08-concurrency-async-lifecycle',
+                path: '/content/Projects/WebScraper/08_concurrency_async_and_process_lifecycle_engine.md'
               },
               {
-                name: 'Module 09: Codebase Walkthrough & Study Guide',
-                slug: 'webscraper-module-09-codebase-study-handbook',
-                path: '/content/Projects/WebScraper/09_codebase_walkthrough_and_study_handbook.md'
+                name: 'Module 09: Storage Engine & SQLite WAL',
+                slug: 'webscraper-module-09-storage-sqlite-wal',
+                path: '/content/Projects/WebScraper/09_storage_sqlite_wal_and_persistence_engine.md'
+              },
+              {
+                name: 'Module 10: GTK4 GUI, Tests & Study Handbook',
+                slug: 'webscraper-module-10-gtk4-gui-handbook',
+                path: '/content/Projects/WebScraper/10_gtk4_gui_and_end_to_end_study_handbook.md'
               }
             ]
           }
