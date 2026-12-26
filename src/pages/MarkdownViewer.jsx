@@ -34,6 +34,7 @@ const EMPLO_GUIDE_MAP = {
   '07_Concurrency_Locking_and_Fault_Tolerance.md': '/topic/Projects/emplo-module-07-concurrency-fault-tolerance',
   '08_Backend_and_Frontend_Library_Encyclopedia.md': '/topic/Projects/emplo-module-08-library-encyclopedia',
   '09_Testing_Debugging_and_Extending_the_Engine.md': '/topic/Projects/emplo-module-09-testing-debugging-extending',
+  '10_Benchmarking_Performance_and_Interview_Defense.md': '/topic/Projects/emplo-module-10-benchmarking-interview-defense',
 };
 
 function CodeBlock({ language, value, isDark }) {

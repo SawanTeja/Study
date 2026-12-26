@@ -173,6 +173,11 @@ export const SECTIONS = [
                 name: 'Module 09: Testing, Debugging & Extending Engine',
                 slug: 'emplo-module-09-testing-debugging-extending',
                 path: '/content/Projects/EMPLO/09_Testing_Debugging_and_Extending_the_Engine.md'
+              },
+              {
+                name: 'Module 10: Benchmarking & Interview Defense',
+                slug: 'emplo-module-10-benchmarking-interview-defense',
+                path: '/content/Projects/EMPLO/10_Benchmarking_Performance_and_Interview_Defense.md'
               }
             ]
           }

@@ -17,13 +17,14 @@ Welcome to the complete engineering study guide for the **Emplo AI Engine** — 
 | **07** | [07_Concurrency_Locking_and_Fault_Tolerance.md](./07_Concurrency_Locking_and_Fault_Tolerance.md) | Deep dive into concurrency across the full stack: Node.js Event Loop & `libuv`, MongoDB atomic `locked_at` turn locks (`409 Conflict`), LangGraph superstep parallelism, background workers, and browser worker pools/mutexes |
 | **08** | [08_Backend_and_Frontend_Library_Encyclopedia.md](./08_Backend_and_Frontend_Library_Encyclopedia.md) | Complete reference for **every library** in both `package.json` files — what it is, how it works internally, why Emplo chose it, and concrete usage examples |
 | **09** | [09_Testing_Debugging_and_Extending_the_Engine.md](./09_Testing_Debugging_and_Extending_the_Engine.md) | Testing LangGraph graphs deterministically with `node:test` & `llmOverride`, extending the engine (adding nodes, tools, Mongo/Postgres checkpointers), latency tuning, env vars, and deployment checklist |
+| **10** | [10_Benchmarking_Performance_and_Interview_Defense.md](./10_Benchmarking_Performance_and_Interview_Defense.md) | Reproducible benchmark suite (`benchmark_engine.js`), throughput & `p95` latency measurements, atomic lock race tests, parallel eval & quote-verification telemetry, and senior-level interview defense Q&A |
 
 ---
 
 ## Recommended Study Paths
 
-*   **Backend & AI Engineer Path**: Modules `01` → `02` → `03` → `04` → `05` → `07` → `09`
-*   **Full-Stack / System Design Interview Prep Path**: Modules `01` → `04` → `05` → `06` → `07` → `08`
+*   **Backend & AI Engineer Path**: Modules `01` → `02` → `03` → `04` → `05` → `07` → `09` → `10`
+*   **Full-Stack / System Design Interview Prep Path**: Modules `01` → `04` → `05` → `06` → `07` → `08` → `10`
 *   **Library Mastery Reference**: Keep Module `08` open alongside any other module when looking up internals of a package.
 
 ---
