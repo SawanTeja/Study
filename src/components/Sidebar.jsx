@@ -116,69 +116,63 @@ export const SECTIONS = [
     items: [
       { name: 'E-Commerce Platform', path: '/content/Projects/ecommerce.md' },
       {
-        name: 'EMPLO',
+        name: 'EMPLO AI',
         isGroup: true,
         icon: <Folder size={16} />,
         subsections: [
           {
-            name: 'Frontend',
-            icon: <Globe size={15} />,
-            items: [
-              { 
-                name: 'Module 1: Overview & Architecture', 
-                slug: 'emplo-frontend-module-1', 
-                path: '/content/Projects/EMPLO/frontend/module1_overview.md' 
-              },
-              { 
-                name: 'Module 2: Routing & Authentication', 
-                slug: 'emplo-frontend-module-2', 
-                path: '/content/Projects/EMPLO/frontend/module2_routing_auth.md' 
-              },
-              { 
-                name: 'Module 3: Networking & API', 
-                slug: 'emplo-frontend-module-3', 
-                path: '/content/Projects/EMPLO/frontend/module3_networking.md' 
-              },
-              { 
-                name: 'Module 4: AI Interview Architecture', 
-                slug: 'emplo-frontend-module-4', 
-                path: '/content/Projects/EMPLO/frontend/module4_ai_interview.md' 
-              },
-              { 
-                name: 'Module 5: Styling & UI Components', 
-                slug: 'emplo-frontend-module-5', 
-                path: '/content/Projects/EMPLO/frontend/module5_ui_styling.md' 
-              }
-            ]
-          },
-          { 
-            name: 'Backend', 
+            name: 'AI Engine & Architecture',
             icon: <Terminal size={15} />,
             items: [
               {
-                name: 'Module 1: Architecture & Request Pipeline',
-                slug: 'emplo-backend-module-1',
-                path: '/content/Projects/EMPLO/backend/module1_overview.md'
+                name: 'Overview & Study Roadmap',
+                slug: 'emplo-overview-roadmap',
+                path: '/content/Projects/EMPLO/README.md'
               },
               {
-                name: 'Module 2: Security & Authentication',
-                slug: 'emplo-backend-module-2',
-                path: '/content/Projects/EMPLO/backend/module2_security_auth.md'
+                name: 'Module 01: System Architecture & Data Flow',
+                slug: 'emplo-module-01-system-architecture',
+                path: '/content/Projects/EMPLO/01_System_Architecture_and_Data_Flow.md'
               },
               {
-                name: 'Module 3: Data Modeling & Validation',
-                slug: 'emplo-backend-module-3',
-                path: '/content/Projects/EMPLO/backend/module3_database_models.md'
+                name: 'Module 02: LangGraph.js Deep Dive',
+                slug: 'emplo-module-02-langgraph-deep-dive',
+                path: '/content/Projects/EMPLO/02_LangGraph_JS_Deep_Dive.md'
               },
               {
-                name: 'Module 4: Live AI Engine & State Machine',
-                slug: 'emplo-backend-module-4',
-                path: '/content/Projects/EMPLO/backend/module4_ai_interview_engine.md'
+                name: 'Module 03: LangChain, Gemini & Zod Outputs',
+                slug: 'emplo-module-03-langchain-gemini-zod',
+                path: '/content/Projects/EMPLO/03_LangChain_Gemini_and_Structured_Outputs.md'
               },
               {
-                name: 'Module 5: Evaluation Pipeline & Tooling',
-                slug: 'emplo-backend-module-5',
-                path: '/content/Projects/EMPLO/backend/module5_evaluation_pipeline.md'
+                name: 'Module 04: Live Interview Engine Internals',
+                slug: 'emplo-module-04-live-interview-engine',
+                path: '/content/Projects/EMPLO/04_Live_Interview_Engine_Internals.md'
+              },
+              {
+                name: 'Module 05: Parallel Evaluation & Resume Agents',
+                slug: 'emplo-module-05-evaluation-resume-agents',
+                path: '/content/Projects/EMPLO/05_Parallel_Evaluation_and_Resume_Agents.md'
+              },
+              {
+                name: 'Module 06: Voice, Media, Proctoring & Recovery',
+                slug: 'emplo-module-06-voice-media-proctoring',
+                path: '/content/Projects/EMPLO/06_Voice_Media_Proctoring_and_Crash_Recovery.md'
+              },
+              {
+                name: 'Module 07: Concurrency, Locking & Fault Tolerance',
+                slug: 'emplo-module-07-concurrency-fault-tolerance',
+                path: '/content/Projects/EMPLO/07_Concurrency_Locking_and_Fault_Tolerance.md'
+              },
+              {
+                name: 'Module 08: Backend & Frontend Library Encyclopedia',
+                slug: 'emplo-module-08-library-encyclopedia',
+                path: '/content/Projects/EMPLO/08_Backend_and_Frontend_Library_Encyclopedia.md'
+              },
+              {
+                name: 'Module 09: Testing, Debugging & Extending Engine',
+                slug: 'emplo-module-09-testing-debugging-extending',
+                path: '/content/Projects/EMPLO/09_Testing_Debugging_and_Extending_the_Engine.md'
               }
             ]
           }

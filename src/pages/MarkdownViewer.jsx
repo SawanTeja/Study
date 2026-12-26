@@ -23,6 +23,19 @@ const WEBSCRAPER_GUIDE_MAP = {
   '10_gtk4_gui_and_end_to_end_study_handbook.md': '/topic/Projects/webscraper-module-10-gtk4-gui-handbook',
 };
 
+const EMPLO_GUIDE_MAP = {
+  'README.md': '/topic/Projects/emplo-overview-roadmap',
+  '01_System_Architecture_and_Data_Flow.md': '/topic/Projects/emplo-module-01-system-architecture',
+  '02_LangGraph_JS_Deep_Dive.md': '/topic/Projects/emplo-module-02-langgraph-deep-dive',
+  '03_LangChain_Gemini_and_Structured_Outputs.md': '/topic/Projects/emplo-module-03-langchain-gemini-zod',
+  '04_Live_Interview_Engine_Internals.md': '/topic/Projects/emplo-module-04-live-interview-engine',
+  '05_Parallel_Evaluation_and_Resume_Agents.md': '/topic/Projects/emplo-module-05-evaluation-resume-agents',
+  '06_Voice_Media_Proctoring_and_Crash_Recovery.md': '/topic/Projects/emplo-module-06-voice-media-proctoring',
+  '07_Concurrency_Locking_and_Fault_Tolerance.md': '/topic/Projects/emplo-module-07-concurrency-fault-tolerance',
+  '08_Backend_and_Frontend_Library_Encyclopedia.md': '/topic/Projects/emplo-module-08-library-encyclopedia',
+  '09_Testing_Debugging_and_Extending_the_Engine.md': '/topic/Projects/emplo-module-09-testing-debugging-extending',
+};
+
 function CodeBlock({ language, value, isDark }) {
   const [copied, setCopied] = useState(false);
 
@@ -157,6 +170,15 @@ export default function MarkdownViewer() {
                 }
               } else if (targetHref.startsWith('../')) {
                 targetHref = `https://github.com/SawanTeja/web-scraper-job-search/blob/main/${targetHref.slice(3)}`;
+              }
+            } else if (topic?.startsWith('emplo-')) {
+              if (targetHref.startsWith('./')) {
+                const [relFile, hash] = targetHref.slice(2).split('#');
+                if (EMPLO_GUIDE_MAP[relFile]) {
+                  targetHref = hash ? `${EMPLO_GUIDE_MAP[relFile]}#${hash}` : EMPLO_GUIDE_MAP[relFile];
+                }
+              } else if (targetHref.startsWith('../emplo-')) {
+                return <code title={targetHref}>{children}</code>;
               }
             }
 

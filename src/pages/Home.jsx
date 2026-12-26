@@ -35,12 +35,12 @@ const PROJECTS = [
     filePath: '/content/Projects/Plannify/frontend/01_CORE_ARCHITECTURE_AND_NAVIGATION.md' 
   },
   { 
-    title: 'EMPLO AI Platform', 
-    tag: 'AI Architecture', 
-    desc: 'Real-time AI mock interview platform featuring streaming question generation, evaluation state machines, and microservice APIs.', 
+    title: 'EMPLO AI Engine', 
+    tag: 'LangGraph AI', 
+    desc: 'End-to-end LangGraph.js agentic interview engine, parallel Gemini evaluation & resume AI, Deepgram voice I/O, MediaPipe WASM proctoring, and B2 streaming.', 
     icon: <LayoutTemplate size={22} />, 
-    path: '/topic/Projects/emplo-frontend-module-1', 
-    filePath: '/content/Projects/EMPLO/frontend/module1_overview.md' 
+    path: '/topic/Projects/emplo-overview-roadmap', 
+    filePath: '/content/Projects/EMPLO/README.md' 
   },
 ];
 
