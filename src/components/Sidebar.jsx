@@ -304,7 +304,12 @@ export const SECTIONS = [
             icon: <Terminal size={15} />,
             items: [
               {
-                name: 'Module 01: System Architecture & Overview',
+                name: 'Overview & Study Guide',
+                slug: 'fluxdrop-overview-guide',
+                path: '/content/Projects/FluxDrop/README.md'
+              },
+              {
+                name: 'Module 01: System Architecture & Session Overview',
                 slug: 'fluxdrop-module-01-architecture-overview',
                 path: '/content/Projects/FluxDrop/01_architecture_and_overview.md'
               },
@@ -314,27 +319,27 @@ export const SECTIONS = [
                 path: '/content/Projects/FluxDrop/02_c_api_and_integration.md'
               },
               {
-                name: 'Module 03: Binary Protocol & Wire Serialization',
+                name: 'Module 03: Binary Protocol, Framing & Serialization',
                 slug: 'fluxdrop-module-03-protocol-serialization',
                 path: '/content/Projects/FluxDrop/03_protocol_and_packet_serialization.md'
               },
               {
-                name: 'Module 04: Security & Cryptography (libsodium)',
+                name: 'Module 04: Security, Threat Model & Cryptography',
                 slug: 'fluxdrop-module-04-security-cryptography',
                 path: '/content/Projects/FluxDrop/04_security_and_cryptography.md'
               },
               {
-                name: 'Module 05: Boost.Asio & Network Abstraction',
+                name: 'Module 05: Boost.Asio, Sockets & OS Interfaces',
                 slug: 'fluxdrop-module-05-boost-asio-networking',
                 path: '/content/Projects/FluxDrop/05_boost_asio_and_networking_deep_dive.md'
               },
               {
-                name: 'Module 06: Device Discovery Subsystem',
+                name: 'Module 06: Device Discovery & Multi-Tier Probing',
                 slug: 'fluxdrop-module-06-device-discovery',
                 path: '/content/Projects/FluxDrop/06_device_discovery_subsystem.md'
               },
               {
-                name: 'Module 07: Transfer Engine & Resumption Pipeline',
+                name: 'Module 07: Transfer Engine, Chunking & Resumption',
                 slug: 'fluxdrop-module-07-transfer-engine-resumption',
                 path: '/content/Projects/FluxDrop/07_transfer_engine_and_resumption.md'
               },
@@ -344,14 +349,24 @@ export const SECTIONS = [
                 path: '/content/Projects/FluxDrop/08_bidirectional_session_manager.md'
               },
               {
-                name: 'Module 09: Concurrency Model & Synchronization',
+                name: 'Module 09: Concurrency, Threading & Sync',
                 slug: 'fluxdrop-module-09-concurrency-threading',
                 path: '/content/Projects/FluxDrop/09_concurrency_threading_and_synchronization.md'
               },
               {
-                name: 'Module 10: Third-Party Libraries & Testing Guide',
+                name: 'Module 10: Libraries, CMake, Logger & Testing',
                 slug: 'fluxdrop-module-10-testing-tooling',
                 path: '/content/Projects/FluxDrop/10_testing_tooling_and_third_party_libraries.md'
+              },
+              {
+                name: 'Module 11: Computer Networks Encyclopedia',
+                slug: 'fluxdrop-module-11-computer-networks-encyclopedia',
+                path: '/content/Projects/FluxDrop/11_computer_networks_concepts_encyclopedia.md'
+              },
+              {
+                name: 'Module 12: End-to-End Packet & Module Walkthrough',
+                slug: 'fluxdrop-module-12-end-to-end-walkthrough',
+                path: '/content/Projects/FluxDrop/12_end_to_end_packet_and_module_walkthrough.md'
               }
             ]
           }

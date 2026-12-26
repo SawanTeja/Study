@@ -37,6 +37,22 @@ const EMPLO_GUIDE_MAP = {
   '10_Benchmarking_Performance_and_Interview_Defense.md': '/topic/Projects/emplo-module-10-benchmarking-interview-defense',
 };
 
+const FLUXDROP_GUIDE_MAP = {
+  'README.md': '/topic/Projects/fluxdrop-overview-guide',
+  '01_architecture_and_overview.md': '/topic/Projects/fluxdrop-module-01-architecture-overview',
+  '02_c_api_and_integration.md': '/topic/Projects/fluxdrop-module-02-c-api-integration',
+  '03_protocol_and_packet_serialization.md': '/topic/Projects/fluxdrop-module-03-protocol-serialization',
+  '04_security_and_cryptography.md': '/topic/Projects/fluxdrop-module-04-security-cryptography',
+  '05_boost_asio_and_networking_deep_dive.md': '/topic/Projects/fluxdrop-module-05-boost-asio-networking',
+  '06_device_discovery_subsystem.md': '/topic/Projects/fluxdrop-module-06-device-discovery',
+  '07_transfer_engine_and_resumption.md': '/topic/Projects/fluxdrop-module-07-transfer-engine-resumption',
+  '08_bidirectional_session_manager.md': '/topic/Projects/fluxdrop-module-08-bidirectional-session',
+  '09_concurrency_threading_and_synchronization.md': '/topic/Projects/fluxdrop-module-09-concurrency-threading',
+  '10_testing_tooling_and_third_party_libraries.md': '/topic/Projects/fluxdrop-module-10-testing-tooling',
+  '11_computer_networks_concepts_encyclopedia.md': '/topic/Projects/fluxdrop-module-11-computer-networks-encyclopedia',
+  '12_end_to_end_packet_and_module_walkthrough.md': '/topic/Projects/fluxdrop-module-12-end-to-end-walkthrough',
+};
+
 function CodeBlock({ language, value, isDark }) {
   const [copied, setCopied] = useState(false);
 
@@ -152,7 +168,14 @@ export default function MarkdownViewer() {
           a({node: _node, href, children, ...props}) {
             let targetHref = href || '';
 
-            if (targetHref.startsWith('file:///home/sawan/Tejashvi/FluxDrop/')) {
+            if (targetHref.startsWith('file:///home/sawan/Tejashvi/FluxDrop/Engine/Guide/')) {
+              const [filename, hash] = targetHref.split('/').pop().split('#');
+              if (FLUXDROP_GUIDE_MAP[filename]) {
+                targetHref = hash ? `${FLUXDROP_GUIDE_MAP[filename]}#${hash}` : FLUXDROP_GUIDE_MAP[filename];
+              } else {
+                targetHref = targetHref.replace('file:///home/sawan/Tejashvi/FluxDrop/', 'https://github.com/SawanTeja/FluxDrop/blob/main/');
+              }
+            } else if (targetHref.startsWith('file:///home/sawan/Tejashvi/FluxDrop/')) {
               targetHref = targetHref.replace('file:///home/sawan/Tejashvi/FluxDrop/', 'https://github.com/SawanTeja/FluxDrop/blob/main/');
             } else if (targetHref.startsWith('file:///home/sawan/Tejashvi/web-scraper-job-search/Guide/')) {
               const filename = targetHref.split('/').pop().split('#')[0];
@@ -180,6 +203,13 @@ export default function MarkdownViewer() {
                 }
               } else if (targetHref.startsWith('../emplo-')) {
                 return <code title={targetHref}>{children}</code>;
+              }
+            } else if (topic?.startsWith('fluxdrop-')) {
+              if (targetHref.startsWith('./')) {
+                const [relFile, hash] = targetHref.slice(2).split('#');
+                if (FLUXDROP_GUIDE_MAP[relFile]) {
+                  targetHref = hash ? `${FLUXDROP_GUIDE_MAP[relFile]}#${hash}` : FLUXDROP_GUIDE_MAP[relFile];
+                }
               }
             }
 

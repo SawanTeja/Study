@@ -1,242 +1,195 @@
-# Module 03: Binary Protocol & Wire Serialization
+# Module 03: Binary Protocol, Framing & Wire Serialization
 
-## 1. Protocol Design Philosophy
+## 1. Computer Networks Foundation: The TCP Byte-Stream Framing Problem
 
-When designing local peer-to-peer file transfer protocols, developers often default to HTTP/REST, WebSockets, or gRPC. However, FluxDrop chooses a **custom binary framing protocol** over raw TCP for several key reasons:
+A fundamental rule of TCP (Layer 4) is that **TCP is a byte stream, NOT a message stream**:
+- If a sender calls `write()` twice — first writing a 16-byte header and then a 120-byte JSON payload — the receiver's TCP stack might deliver all 136 bytes in one `recv()`, or deliver 7 bytes first and 129 bytes later, or coalesce 5 packets together depending on MTU fragmentation and Nagle/kernel buffering.
+- Conversely, UDP preserves datagram boundaries (`1 sendto == 1 recvfrom`), which is why FluxDrop uses simple pipe-delimited text strings for UDP discovery, but **must** define an explicit framing protocol over TCP.
 
-1. **Zero Framing Overhead**: HTTP chunked transfer encoding and JSON-RPC introduce textual delimiters and escape overhead. FluxDrop uses a minimal **16-byte fixed binary header**, resulting in virtually 100% wire efficiency for large files.
-2. **Deterministic Stream Boundaries**: TCP is a byte stream without message boundaries. Fixed-size headers allow receivers to know *exactly* how many bytes to read (`payload_size`) before interpreting the next command.
-3. **Hardware-Accelerated Throughput**: 64KB file chunks can be piped directly from OS disk cache to the network socket without intermediate string formatting or memory copying.
+FluxDrop solves TCP framing using a **Fixed-Header Length-Prefixed Binary Protocol** (a compact variant of TLV — Type-Length-Value):
+1. Every TCP message starts with an exact **16-byte fixed binary header**.
+2. The receiver always reads **exactly 16 bytes** (`boost::asio::read` loops until all 16 bytes arrive).
+3. The header tells the receiver both the **command type** and the **exact `payload_size`** in bytes to read next before the subsequent 16-byte header begins.
+
+Why a custom binary protocol instead of HTTP/WebSockets/gRPC?
+- **99.976% Wire Efficiency**: A 16-byte header on a 65,536-byte `FILE_CHUNK` incurs only **0.024% overhead** (zero Base64 inflation, zero HTTP chunked hex delimiters).
+- **Zero-Copy Streaming Path**: File bytes go straight from `std::ifstream` into a 64KB buffer and onto the TCP socket.
+- **Deterministic Memory Allocation**: Receivers allocate the exact `payload_size` needed without scanning for escape sequences.
 
 ---
 
-## 2. The 16-Byte Wire Header
+## 2. The 16-Byte Wire Header Layout
 
-Every transmission over a FluxDrop TCP connection begins with the `PacketHeader` defined in [include/protocol/packet.hpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/include/protocol/packet.hpp):
+Defined in [include/protocol/packet.hpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/include/protocol/packet.hpp#L27-L32):
 
 ```
  0                   1                   2                   3
  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                          Command                              |  (4 bytes)
+|                        command (uint32)                       |  Bytes 0..3
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                        Payload Size                           |  (4 bytes)
+|                     payload_size (uint32)                     |  Bytes 4..7
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                         Session ID                            |  (4 bytes)
+|                      session_id (uint32)                      |  Bytes 8..11
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                     Reserved / High Offset                    |  (4 bytes)
+|                       reserved (uint32)                       |  Bytes 12..15
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 ```
 
-### Field Definitions
-
-| Field | Type | Offset | Size | Purpose |
+| Field | C++ Type | Byte Offset | Normal Usage | Special Usage (`CommandType::RESUME`) |
 |---|---|---|---|---|
-| `command` | `uint32_t` | 0 | 4 bytes | Command identifier from `CommandType` enum. |
-| `payload_size` | `uint32_t` | 4 | 4 bytes | Number of payload bytes immediately following this 16-byte header. For `RESUME`, contains the lower 32-bits of the offset. |
-| `session_id` | `uint32_t` | 8 | 4 bytes | Identifies the transfer session / pairing room (prevents cross-session interference). |
-| `reserved` | `uint32_t` | 12 | 4 bytes | For `RESUME`, stores the upper 32-bits of a 64-bit resume offset. Reserved for future extensions in other packets. |
+| `command` | `uint32_t` | `0..3` | `CommandType` opcode (`1`–`16`). | `6` (`CommandType::RESUME`) |
+| `payload_size` | `uint32_t` | `4..7` | Exact byte count of payload following this header (`0` for control-only packets). | **Lower 32 bits** of the 64-bit byte resume offset (`offset & 0xFFFFFFFFull`). No trailing payload follows! |
+| `session_id` | `uint32_t` | `8..11` | Session identifier (`482913` by default; `0` in guest's initial `AUTH` before host assigns it in `AUTH_OK`). | Same `session_id`. |
+| `reserved` | `uint32_t` | `12..15` | `0` (reserved for future protocol extensions). | **Upper 32 bits** of the 64-bit byte resume offset (`offset >> 32`). |
+
+> [!NOTE]
+> **Special Sentinel — All-Zero Header (`{0, 0, 0, 0}`)**: In `MessageReceiver::receive_header()` ([transfer.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/src/transfer.cpp#L177-L202)), if the socket closes gracefully (TCP `FIN` → `boost::asio::error::eof`) or is aborted (`operation_aborted`), the function returns an all-zero `PacketHeader{0, 0, 0, 0}`. Because no valid `CommandType` has value `0`, `Session` uses all-zeros as the clean EOF disconnect sentinel.
 
 ---
 
-## 3. Endianness & Network Byte Order (`htonl` / `ntohl`)
+## 3. Endianness, Network Byte Order & Struct Packing
 
-In computer memory, integers can be represented in:
-- **Little-Endian** (LSB first): Standard on x86_64, ARM (default Android/Linux/Windows).
-- **Big-Endian** (MSB first): Standard Network Byte Order.
+### 3.1 Why Network Byte Order Exists
+CPUs store multi-byte integers in memory in two opposite byte orders:
+- **Little-Endian** (Least Significant Byte at lowest address): x86_64, ARM64 (Windows, Linux, Android). For example, `0x00010000` (`65536`) is stored in RAM as `00 00 01 00`.
+- **Big-Endian** (Most Significant Byte at lowest address): Network routers, MIPS/SPARC/PowerPC, and the **Internet Standard Network Byte Order** (RFC 1700). `65536` on the wire is always `00 01 00 00`.
 
-If a little-endian x86 PC sent raw memory bytes of the integer `1` (`0x01 0x00 0x00 0x00`) across the network to a big-endian system, the receiver would parse it as `16,777,216` (`0x01000000`).
+Every TCP/IP header field (IPv4 addresses, TCP ports, sequence numbers) uses **Big-Endian**. FluxDrop follows the exact same standard in [src/packet.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/src/packet.cpp#L12-L42):
+- `htonl(x)` (**H**ost **to** **N**etwork **L**ong): Converts a 32-bit unsigned integer from CPU native order to Big-Endian before transmission.
+- `ntohl(x)` (**N**etwork **to** **H**ost **L**ong): Converts a 32-bit unsigned integer from Big-Endian back to CPU native order after reception.
 
-To avoid this disaster, [src/packet.cpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/src/packet.cpp) explicitly converts all header fields between Host Byte Order and Network Byte Order using POSIX/Winsock functions:
-- `htonl()`: **H**ost **to** **N**etwork **L**ong (32-bit conversion).
-- `ntohl()`: **N**etwork **to** **H**ost **L**ong (32-bit conversion).
-
-### Serialization Code Walkthrough
+### 3.2 Avoiding Struct Padding Bugs via `std::memcpy`
+Never cast `&header` directly to `char*` and send a C++ struct raw over a socket! Compilers may insert padding bytes between struct members or violate strict aliasing rules. Instead, [packet.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/src/packet.cpp#L12-L42) explicitly copies each converted `uint32_t` into fixed offsets of `std::array<uint8_t, 16>`:
 
 ```cpp
 std::array<uint8_t, 16> serialize_header(const PacketHeader& header) {
     std::array<uint8_t, 16> buffer;
-    uint32_t cmd     = htonl(header.command);
+    uint32_t cmd = htonl(header.command);
     uint32_t payload = htonl(header.payload_size);
     uint32_t session = htonl(header.session_id);
-    uint32_t res     = htonl(header.reserved);
+    uint32_t res = htonl(header.reserved);
 
-    std::memcpy(buffer.data(),      &cmd,     4);
-    std::memcpy(buffer.data() + 4,  &payload, 4);
-    std::memcpy(buffer.data() + 8,  &session, 4);
-    std::memcpy(buffer.data() + 12, &res,     4);
+    std::memcpy(buffer.data(), &cmd, 4);
+    std::memcpy(buffer.data() + 4, &payload, 4);
+    std::memcpy(buffer.data() + 8, &session, 4);
+    std::memcpy(buffer.data() + 12, &res, 4);
 
     return buffer;
 }
 ```
 
-### Deserialization Code Walkthrough
+### 3.3 Concrete Wire Example (Hex Dump)
+Suppose we send a `FILE_CHUNK` (`command = 2`) with `payload_size = 65536` (`0x00010000`), `session_id = 482913` (`0x00075E61`), and `reserved = 0`:
 
-```cpp
-PacketHeader deserialize_header(const std::array<uint8_t, 16>& buffer) {
-    PacketHeader header;
-    uint32_t cmd, payload, session, res;
+| Field | Decimal | Hex (Host) | Exact Bytes on Wire (Big-Endian) |
+|---|---|---|---|
+| `command` | `2` | `0x00000002` | `00 00 00 02` |
+| `payload_size` | `65536` | `0x00010000` | `00 01 00 00` |
+| `session_id` | `482913` | `0x00075E61` | `00 07 5E 61` |
+| `reserved` | `0` | `0x00000000` | `00 00 00 00` |
 
-    std::memcpy(&cmd,     buffer.data(),      4);
-    std::memcpy(&payload, buffer.data() + 4,  4);
-    std::memcpy(&session, buffer.data() + 8,  4);
-    std::memcpy(&res,     buffer.data() + 12, 4);
-
-    header.command      = ntohl(cmd);
-    header.payload_size = ntohl(payload);
-    header.session_id   = ntohl(session);
-    header.reserved     = ntohl(res);
-
-    return header;
-}
-```
+Full 16-byte wire header: `00 00 00 02  00 01 00 00  00 07 5E 61  00 00 00 00` — followed immediately by 65,536 raw binary file bytes.
 
 ---
 
-## 4. Command Types & Message Semantics
+## 4. Complete `CommandType` Grammar
 
-The `CommandType` enumeration in [include/protocol/packet.hpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/include/protocol/packet.hpp) defines the complete grammar of the protocol:
+Defined in [include/protocol/packet.hpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/include/protocol/packet.hpp#L8-L25):
 
-```cpp
-enum class CommandType : uint32_t {
-    FILE_META      = 1,   // Metadata for the next file (payload = JSON string)
-    FILE_CHUNK     = 2,   // Raw binary chunk of file data (payload = up to 64KB)
-    CANCEL         = 3,   // Active transfer cancelled
-    PING           = 4,   // Keepalive ping request (payload = 0)
-    PONG           = 5,   // Keepalive pong reply or File Acceptance signal
-    RESUME         = 6,   // Resume request carrying 64-bit byte offset
-    AUTH           = 7,   // Handshake PIN authentication (payload = BLAKE2b hash)
-    AUTH_OK        = 8,   // Authentication accepted
-    AUTH_FAIL      = 9,   // Authentication rejected (wrong PIN)
-    FILE_REJECT    = 15,  // Receiver declined to accept file
-    SESSION_END    = 16   // Orderly session disconnect
-};
-```
-
-### Packet Visualizer & Lifecycle
+| ID | Enum Name | Payload | Status | Exact Semantic Role |
+|:---:|---|---|---|---|
+| `1` | `FILE_META` | UTF-8 JSON (`FileInfo`) | **Active** | Announces an incoming file's relative path, byte size, and MIME type. |
+| `2` | `FILE_CHUNK` | Raw binary (up to 64KB) | **Active** | Streams one sequential slice of file bytes. |
+| `3` | `CANCEL` | None (`0` bytes) | **Active** | Aborts an in-progress file transfer (sent by sender or receiver). |
+| `4` | `PING` | None (`0` bytes) | **Active** | Application-level keepalive heartbeat (sent every 5s when idle). |
+| `5` | `PONG` | None (`0` bytes) | **Active** | Dual purpose: (1) reply to `PING`, and (2) **accepts** a `FILE_META` offer starting at byte 0. |
+| `6` | `RESUME` | None (`0` bytes; offset packed in header) | **Active** | Accepts a `FILE_META` offer and instructs sender to seek to the 64-bit byte offset encoded in `reserved \| payload_size`. |
+| `7` | `AUTH` | 64-byte ASCII hex string | **Active** | Guest sends `BLAKE2b(pin)` immediately after TCP connect. |
+| `8` | `AUTH_OK` | None (`0` bytes) | **Active** | Host confirms PIN match and supplies `session_id` in the header. |
+| `9` | `AUTH_FAIL` | None (`0` bytes) | **Active** | Host rejects incorrect PIN. |
+| `10` | `SESSION_REQUEST` | — | Reserved | Reserved for future multi-guest session negotiation. |
+| `11` | `SESSION_ACCEPT` | — | Reserved | Reserved for future multi-guest session negotiation. |
+| `12` | `SESSION_DENY` | — | Reserved | Reserved for future multi-guest session negotiation. |
+| `13` | `FILE_OFFER` | — | Reserved | Reserved for future batch-level file negotiation. |
+| `14` | `FILE_ACCEPT` | — | Reserved | Reserved for future batch-level file negotiation. |
+| `15` | `FILE_REJECT` | None (`0` bytes) | **Active** | Receiver declines a file (user rejected, insufficient disk space, or unsafe path). |
+| `16` | `SESSION_END` | None (`0` bytes) | **Active** | Signals orderly session termination before closing the TCP socket. |
 
 ```mermaid
 graph TD
-    classDef packet fill:#e1f5fe,stroke:#0288d1,stroke-width:2px;
-
-    subgraph "Authentication Packets"
-        P_AUTH["AUTH (cmd=7)<br/>payload = 64-char BLAKE2b hex string"]:::packet
-        P_AUTH_OK["AUTH_OK (cmd=8)<br/>payload = 0"]:::packet
-        P_AUTH_FAIL["AUTH_FAIL (cmd=9)<br/>payload = 0"]:::packet
+    subgraph "Handshake Phase"
+        P_AUTH["AUTH (7): 64-char BLAKE2b hex"]
+        P_OK["AUTH_OK (8): session_id assigned"]
+        P_FAIL["AUTH_FAIL (9): wrong PIN"]
     end
 
-    subgraph "File Transfer Packets"
-        P_META["FILE_META (cmd=1)<br/>payload = JSON FileInfo"]:::packet
-        P_PONG["PONG (cmd=5)<br/>payload = 0 (Accept)"]:::packet
-        P_RESUME["RESUME (cmd=6)<br/>payload_size = offset[0..31]<br/>reserved = offset[32..63]"]:::packet
-        P_REJECT["FILE_REJECT (cmd=15)<br/>payload = 0 (Decline)"]:::packet
-        P_CHUNK["FILE_CHUNK (cmd=2)<br/>payload = 64KB binary chunk"]:::packet
+    subgraph "Transfer Negotiation & Data"
+        P_META["FILE_META (1): JSON FileInfo"]
+        P_PONG["PONG (5): Accept from byte 0"]
+        P_RESUME["RESUME (6): Accept from 64-bit offset"]
+        P_REJECT["FILE_REJECT (15): Decline file"]
+        P_CHUNK["FILE_CHUNK (2): <= 64KB file data"]
+        P_CANCEL["CANCEL (3): Abort active transfer"]
     end
 
-    subgraph "Control Packets"
-        P_PING["PING (cmd=4) / PONG (cmd=5)"]:::packet
-        P_END["SESSION_END (cmd=16)"]:::packet
+    subgraph "Session Control"
+        P_PING["PING (4) <-> PONG (5): 5s Keepalive"]
+        P_END["SESSION_END (16): Orderly close"]
     end
 ```
 
 ---
 
-## 5. Metadata Serialization via `nlohmann/json`
+## 5. Metadata Serialization with `nlohmann/json`
 
-When a file transfer is about to begin, the sender must convey:
-- The relative filename or directory path (e.g. `Documents/Report.pdf`).
-- The exact file size in bytes (e.g. `104857600`).
-- The MIME type (e.g. `application/pdf`).
-
-FluxDrop packages this into `protocol::FileInfo` defined in [include/protocol/file_meta.hpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/include/protocol/file_meta.hpp):
+Before streaming raw file bytes, the sender transmits a `FILE_META` header followed by a JSON-encoded `protocol::FileInfo` ([include/protocol/file_meta.hpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/include/protocol/file_meta.hpp#L9-L15)):
 
 ```cpp
-#include <cstdint>
-#include <nlohmann/json.hpp>
-#include <string>
-
 namespace protocol {
 
 struct FileInfo {
-    std::string filename;
-    uint64_t size;
-    std::string mime;
+    std::string filename;  // Relative POSIX-style path, e.g. "Photos/2026/trip.jpg"
+    uint64_t size;         // Exact file size in bytes (supports > 4GB files!)
+    std::string mime;      // Currently "application/octet-stream" in Session sends
 };
 
-// Generate to_json(json&, const FileInfo&) and from_json(const json&, FileInfo&)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(FileInfo, filename, size, mime)
 
 } // namespace protocol
 ```
 
-### How `NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE` Works
+`NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE` generates `to_json` and `from_json` ADL functions at compile time:
+- **Encode (`MessageSender::send_file_meta`)**: `nlohmann::json j = info; std::string payload = j.dump();` produces `{"filename":"Photos/trip.jpg","mime":"application/octet-stream","size":52428800}`.
+- **Decode (`MessageReceiver::receive_file_meta`)**: Reads exactly `header.payload_size` bytes from the TCP socket, parses JSON, and materializes `protocol::FileInfo` via `j.get<protocol::FileInfo>()`.
 
-`nlohmann/json` is a modern, header-only C++ library. The macro `NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE` expands into ADL (Argument-Dependent Lookup) friend functions:
-
-```cpp
-// Serializing to wire:
-protocol::FileInfo info{"vacation.mp4", 52428800, "video/mp4"};
-nlohmann::json j = info;
-std::string payload = j.dump(); 
-// payload = {"filename":"vacation.mp4","mime":"video/mp4","size":52428800}
-
-// Deserializing from socket:
-nlohmann::json j = nlohmann::json::parse(payload_string);
-protocol::FileInfo info = j.get<protocol::FileInfo>();
-```
-
-This eliminates manual JSON key lookups and prevents serialization bugs.
+Because `size` is a 64-bit `uint64_t` inside JSON (which `nlohmann/json` supports natively up to `0xFFFFFFFFFFFFFFFF`, verified in [test_transfer.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/tests/test_transfer.cpp#L29-L36)), FluxDrop transfers files well beyond the 4 GiB 32-bit barrier.
 
 ---
 
-## 6. Critical Security Defense: Path Traversal Sanitization
+## 6. Path Traversal Defense (`sanitize_relative_save_path`)
 
-A common vulnerability in peer-to-peer file transfer software is **Directory Traversal** (CWE-22 / Zip Slip). 
+Because FluxDrop preserves nested directory structures (e.g., `Project/src/main.cpp`), the wire `filename` contains path separators. Without strict validation, a compromised peer could attempt a **Directory Traversal / Zip Slip attack (CWE-22)** by sending `../../../.ssh/authorized_keys` or `C:\Windows\System32\evil.dll`.
 
-### The Attack Vector
-A malicious client could send a `FILE_META` packet with:
-```json
-{
-  "filename": "../../../../../etc/shadow",
-  "size": 1024,
-  "mime": "text/plain"
-}
-```
-Or on Windows:
-```json
-{
-  "filename": "C:\\Windows\\System32\\calc.exe",
-  "size": 4096,
-  "mime": "application/octet-stream"
-}
-```
-If the receiving engine naively concatenated `save_dir + "/" + filename`, the sender could overwrite critical system files!
-
-### The Defense: `sanitize_relative_save_path`
-
-FluxDrop implements rigorous path sanitization in [src/networking.cpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/src/networking.cpp#L52-L78) and [src/session.cpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/src/session.cpp#L36-L62):
+FluxDrop enforces defense-in-depth in [src/session.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/src/session.cpp#L36-L62):
 
 ```cpp
 fs::path sanitize_relative_save_path(const std::string& remote_name) {
     std::string normalized = remote_name;
-    // 1. Normalize backslashes to forward slashes
     std::replace(normalized.begin(), normalized.end(), '\\', '/');
 
     fs::path parsed(normalized);
-    // 2. Reject absolute paths or paths with drive letters (C:)
     if (parsed.is_absolute() || parsed.has_root_name() || parsed.has_root_directory()) {
         throw std::runtime_error("Sender provided an absolute file path.");
     }
 
     fs::path sanitized;
-    // 3. Tokenize path components and verify each segment
     for (const auto& part : parsed) {
         std::string token = part.generic_string();
         if (token.empty() || token == ".") {
-            continue; // Skip redundant current-dir tokens
+            continue;
         }
         if (token == "..") {
-            // 4. Hard reject any parent directory navigation
             throw std::runtime_error("Sender tried to write outside the selected folder.");
         }
         sanitized /= part;
@@ -250,6 +203,24 @@ fs::path sanitize_relative_save_path(const std::string& remote_name) {
 }
 ```
 
-If an attacker attempts to send any path containing `..`, root prefixes, or drive letters, the receiver instantly rejects the transfer with `FILE_REJECT`, logging the error and protecting user data.
+If any check fails, `Session::handle_incoming_file()` catches the exception, notifies `on_error`, immediately sends `FILE_REJECT` (`cmd = 15`), and never touches the filesystem.
 
-In the next module, we will explore the **Security & Cryptography Subsystem (libsodium Deep Dive)**.
+---
+
+## 7. Step-by-Step Working of Module 03 (`packet.cpp` + `file_meta.hpp`)
+
+### Sending a Framed Metadata Packet (`FILE_META`)
+1. **Step 1 — Construct `FileInfo`**: `Session` builds `protocol::FileInfo{job.filename, fsize, "application/octet-stream"}` with forward-slash relative path (`path.generic_string()`).
+2. **Step 2 — JSON Serialization**: `MessageSender::send_file_meta()` converts `FileInfo` to a compact UTF-8 JSON string via `nlohmann::json::dump()`.
+3. **Step 3 — Construct Header**: Creates `PacketHeader{CommandType::FILE_META (1), payload.size(), session_id, 0}`.
+4. **Step 4 — Endianness Conversion & Packing**: `protocol::serialize_header()` calls `htonl()` on all four `uint32_t` fields and `memcpy`s them into a contiguous `std::array<uint8_t, 16>`.
+5. **Step 5 — Atomic Wire Transmission**: Calls `boost::asio::write()` for the 16-byte header, immediately followed by `boost::asio::write()` for the `payload.size()` JSON bytes.
+
+### Receiving & Validating a Framed Metadata Packet
+1. **Step 1 — Exact 16-Byte Read**: `MessageReceiver::receive_header()` calls `boost::asio::read(socket, buffer(16))` — looping across TCP segments until all 16 bytes arrive (or returning `{0,0,0,0}` on EOF/abort).
+2. **Step 2 — Unpacking & Host Endianness**: `protocol::deserialize_header()` `memcpy`s the 4 words out of the byte array and applies `ntohl()` to each field.
+3. **Step 3 — Dispatch**: `Session::run_message_loop()` switches on `static_cast<CommandType>(header.command)`. Seeing `FILE_META (1)`, it delegates to `handle_incoming_file(socket, header)`.
+4. **Step 4 — Exact Payload Read & Parse**: `receive_file_meta()` allocates `std::vector<char>(header.payload_size)`, reads exactly `header.payload_size` bytes from TCP, parses JSON, and extracts `FileInfo`.
+5. **Step 5 — Security Sanitization**: `sanitize_relative_save_path(meta.filename)` normalizes slashes, rejects absolute/drive-rooted paths and `..` segments, and produces a safe relative `fs::path` anchored strictly inside `save_dir_`.
+
+In the next module, we explore the **Security, Threat Model & Cryptography Subsystem (`libsodium`)**.

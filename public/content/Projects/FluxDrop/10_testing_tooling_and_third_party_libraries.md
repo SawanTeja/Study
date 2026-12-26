@@ -1,277 +1,129 @@
-# Module 10: Third-Party Libraries, CMake & Testing Guide
+# Module 10: Third-Party Libraries, CMake, Logger & Testing
 
-## 1. Master Third-Party Library Catalog
+## 1. Master Dependency Catalog
 
-FluxDrop integrates a curated selection of industry-standard libraries. Every library was selected to fulfill a critical architectural need with zero unnecessary bloat:
+Every dependency in `Engine/CMakeLists.txt` serves a single, clearly bounded architectural purpose:
 
-| Library | Distribution | Primary Role | Why Selected? |
-|---|---|---|---|
-| **Boost.Asio** | C++ Template / Compiled | Core Networking & Sockets | De-facto standard C++ networking library; portable across Linux, Windows, macOS, Android; supports non-blocking TCP/UDP and multicast. |
-| **libsodium** | C Shared / Static Library | Cryptography | Misuse-resistant, high-speed BLAKE2b hashing (`crypto_generichash`) and hardware CSPRNG (`randombytes_uniform`). |
-| **nlohmann/json** | Header-Only C++ | Protocol Metadata Serialization | Expressive, intuitive syntax with `NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE` eliminating manual parsing boilerplate. |
-| **GoogleTest** | C++ Static Library (CMake `FetchContent`) | Automated Unit Testing Suite | Comprehensive test runner, rich assertion library (`EXPECT_EQ`, `EXPECT_TRUE`), used across Google and open source. |
-| **fluxdrop_logger** | Internal C++ Module | Diagnostics & Cross-Platform Logging | Thread-safe, microsecond-timestamped logging with automatic Android Logcat bridge. |
-| **Threads::Threads** | OS Native | Threading Model | Portable wrapper mapping to POSIX `pthreads` on Linux/Android and native threads on Windows. |
+| Library / Sub-module | Packaging | Role in FluxDrop Engine |
+|---|---|---|
+| **Boost.Asio** (`find_package(Boost REQUIRED)`) | Header-only C++ templates | Portable TCP/UDP sockets, multicast joins, endpoint resolution, synchronous/non-blocking buffers. |
+| **libsodium** (`pkg_check_modules(SODIUM REQUIRED libsodium)`) | C library | Hardware-seeded CSPRNG (`randombytes_uniform`) and BLAKE2b hashing (`crypto_generichash`). |
+| **nlohmann/json** (`nlohmann_json::nlohmann_json`) | Header-only C++ | Automatic serialization/deserialization of `protocol::FileInfo`. |
+| **fluxdrop_logger** (`../Logger`) | Internal static library | Thread-safe timestamped logging (`stderr` on desktop, `__android_log_print` on Android) stripped to zero overhead in Release builds. |
+| **Threads::Threads** | OS native (`pthreads` / Win32) | Backing implementation for ISO C++20 `std::thread` and `std::mutex`. |
+| **Windows System Libs** (`WIN32` only) | OS import libs | `ws2_32` (Winsock2), `mswsock` (Microsoft socket extensions), `bcrypt` (Windows CNG RNG for libsodium), `iphlpapi` (`GetAdaptersAddresses` interface & gateway discovery). |
+| **GoogleTest** (`release-1.12.1`) | CMake `FetchContent` | Automated unit test framework (`engine_tests`) discovered by CTest. |
 
 ---
 
-## 2. CMake Build System Dissection
+## 2. Dissecting `Engine/CMakeLists.txt`
 
-The build configuration in [Engine/CMakeLists.txt](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/CMakeLists.txt) configures the static library and test targets:
+Unlike older single-target builds, [Engine/CMakeLists.txt](file:///home/sawan/Tejashvi/FluxDrop/Engine/CMakeLists.txt) compiles **both** a static archive and a dynamic shared library from the exact same six source files:
 
+| Target Name | Artifact Output | Intended Consumers |
+|---|---|---|
+| **`fluxdrop_core`** (`STATIC`, [L19–L43](file:///home/sawan/Tejashvi/FluxDrop/Engine/CMakeLists.txt#L19-L43)) | `libfluxdrop_core.a` (Linux/MinGW) / `fluxdrop_core.lib` (MSVC) | Linux GTK4 GUI (`Linux/CMakeLists.txt`), Windows Qt6 GUI (`Windows/CMakeLists.txt`), and unit test binary `engine_tests`. |
+| **`fluxdrop_core_shared`** (`SHARED`, [L46–L72](file:///home/sawan/Tejashvi/FluxDrop/Engine/CMakeLists.txt#L46-L72)) | `libfluxdrop_core.so` (Linux) / `fluxdrop_core.dll` (Windows) via `OUTPUT_NAME "fluxdrop_core"` | External FFI consumers (Python `ctypes`, Dart/Flutter FFI, Rust, Go, C#) that link dynamically without installing Boost/libsodium/nlohmann_json headers! |
+| **`engine_tests`** (`tests/CMakeLists.txt`, [L1–L15](file:///home/sawan/Tejashvi/FluxDrop/Engine/tests/CMakeLists.txt)) | `tests/engine_tests` | GoogleTest executable registered via `gtest_discover_tests(engine_tests)`. |
+
+### Core Source Files Compiled into Both Targets
 ```cmake
-cmake_minimum_required(VERSION 3.10)
-project(FluxDropEngine)
-
-# 1. Enforce Modern C++20 Standard
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED True)
-
-# 2. Include Directories
-include_directories(include)
-
-# 3. Locate External Dependencies
-find_package(Boost REQUIRED)
-find_package(Threads REQUIRED)
-find_package(PkgConfig REQUIRED)
-find_package(nlohmann_json REQUIRED)
-pkg_check_modules(SODIUM REQUIRED libsodium)
-
-# 4. Link Logging Sub-module
-add_subdirectory(../Logger logger)
-
-# 5. Core Engine Static Library
-add_library(fluxdrop_core STATIC
-    src/networking.cpp
-    src/transfer.cpp
-    src/packet.cpp
-    src/security.cpp
-    src/session.cpp
-    src/core_api.cpp
-)
-
-target_include_directories(fluxdrop_core PUBLIC
-    include
-    ${Boost_INCLUDE_DIRS}
-    ${SODIUM_INCLUDE_DIRS}
-)
-
-target_link_libraries(fluxdrop_core PUBLIC
-    fluxdrop_logger
-    Threads::Threads
-    nlohmann_json::nlohmann_json
-    ${Boost_LIBRARIES}
-    ${SODIUM_LIBRARIES}
-)
-
-# 6. Windows-Specific OS Networking Libraries
-if (WIN32)
-    target_link_libraries(fluxdrop_core PUBLIC ws2_32 mswsock bcrypt iphlpapi)
-endif()
-
-# 7. Automated GoogleTest Setup via FetchContent
-include(CTest)
-enable_testing()
-
-if(BUILD_TESTING)
-    include(FetchContent)
-    FetchContent_Declare(
-      googletest
-      GIT_REPOSITORY https://github.com/google/googletest.git
-      GIT_TAG release-1.12.1
-    )
-    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-    FetchContent_MakeAvailable(googletest)
-
-    add_subdirectory(tests)
-endif()
+src/networking.cpp   # Interface enumeration, gateway lookup, UDP DiscoveryListener
+src/transfer.cpp     # SO_ERROR check, 64KB chunked TCP I/O, .fluxpart & atomic rename
+src/packet.cpp       # 16-byte big-endian PacketHeader codec (htonl/ntohl)
+src/security.cpp     # libsodium PIN generation & BLAKE2b hashing
+src/session.cpp      # Bidirectional Session (host, join, message loop, batch transfer)
+src/core_api.cpp     # Extern "C" FFI layer & background thread lifecycle
 ```
 
-### Key CMake Decisions Explained
-- `FetchContent_Declare(googletest ...)`: Developers don't need to manually install GoogleTest on their machines; CMake downloads and compiles `release-1.12.1` automatically during the build.
-- `gtest_force_shared_crt ON`: Avoids runtime library mismatch errors (`MT` vs `MD`) on Windows MSVC.
-- `ws2_32 mswsock bcrypt iphlpapi`: Links Windows socket extensions, cryptographic RNG (`bcrypt.lib`), and IP Helper (`iphlpapi.lib`).
+### Notable CMake Details
+- **C++20 Requirement**: `set(CMAKE_CXX_STANDARD 20)` enables `std::filesystem`, structured bindings, and modern threading utilities.
+- **Automatic GoogleTest Fetching**: When `BUILD_TESTING=ON` (CTest's default), `FetchContent` pulls `googletest` `release-1.12.1` automatically and sets `gtest_force_shared_crt ON` to prevent MSVC runtime linkage conflicts (`MT` vs `MD`) on Windows.
 
 ---
 
 ## 3. The Logging Subsystem (`fluxdrop_logger`)
 
-Diagnostics are critical when debugging wireless network transfers. The internal logging module in [Logger/include/logger.hpp](https://github.com/SawanTeja/FluxDrop/blob/main/Logger/include/logger.hpp) provides zero-cost logging:
+Defined in [Logger/include/logger.hpp](file:///home/sawan/Tejashvi/FluxDrop/Logger/include/logger.hpp) and [Logger/src/logger.cpp](file:///home/sawan/Tejashvi/FluxDrop/Logger/src/logger.cpp):
 
-### Log Levels
-```cpp
-namespace fluxdrop::logger {
-    enum class Level { DEBUG, INFO, WARN, ERR };
-}
-```
-
-### Compile-Time Disabling
-When building in Release mode (`NDEBUG`), logging is disabled at compile time unless `FLUXDROP_DEBUG` is explicitly set:
-```cpp
-#if !defined(NDEBUG) || defined(FLUXDROP_DEBUG)
-#define FD_LOGGER_ENABLED 1
-#else
-#define FD_LOGGER_ENABLED 0
-#endif
-```
-When disabled, macros expand to empty `do {} while(0)` blocks, incurring zero runtime CPU overhead.
-
-### Android Logcat Redirection
-In [Logger/src/logger.cpp](https://github.com/SawanTeja/FluxDrop/blob/main/Logger/src/logger.cpp#L59-L76), when compiled for Android (`#ifdef __ANDROID__`), logs are automatically routed into the Android system Logcat:
-```cpp
-#ifdef __ANDROID__
-__android_log_print(android_level, "FluxDropCore", "[%s:%d] %s", file_basename(file), line, msg.c_str());
-#else
-fprintf(stderr, "[FD %s] [%s] [%s:%d] %s\n", timestamp().c_str(), level_to_string(level), file_basename(file), line, msg.c_str());
-#endif
-```
+1. **Zero-Cost Compile-Time Toggle**:
+   ```cpp
+   #if !defined(NDEBUG) || defined(FLUXDROP_DEBUG)
+   #define FD_LOGGER_ENABLED 1
+   #else
+   #define FD_LOGGER_ENABLED 0
+   #endif
+   ```
+   In Release builds (`-DNDEBUG` without `-DFLUXDROP_DEBUG`), every `FD_LOG_*` and `CORE_LOG` macro compiles away to `do {} while (0)`, eliminating all string formatting and mutex costs on the hot 64KB transfer path.
+2. **Thread-Safe Formatting & Platform Sinks**:
+   - Locks `static std::mutex g_log_mutex`.
+   - Strips directory prefixes via `file_basename(__FILE__)` for concise logs like `[session.cpp:441]`.
+   - On **Android** (`#ifdef __ANDROID__`), routes directly to `__android_log_print(android_level, "FluxDropCore", ...)` so native C++ engine diagnostics appear seamlessly in `adb logcat`.
+   - On **Linux / Windows**, formats millisecond timestamps (`HH:MM:SS.mmm`) and prints cleanly to `stderr` via lightweight `fprintf` (avoiding `<iostream>` binary bloat).
 
 ---
 
-## 4. GoogleTest Unit Testing Suite
+## 4. GoogleTest Unit Test Suite (`engine_tests`)
 
-The unit testing suite in `Engine/tests/` verifies core invariants of protocol serialization, cryptography, and JSON metadata parsing.
+The Engine includes **10 automated unit tests across 3 test suites** in `Engine/tests/`:
 
-### 1. `test_packet.cpp`: Packet Header Verification
-In [Engine/tests/test_packet.cpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/tests/test_packet.cpp):
-```cpp
-TEST(PacketTest, SerializeDeserializeHeader) {
-    protocol::PacketHeader header;
-    header.command = static_cast<uint32_t>(protocol::CommandType::FILE_META);
-    header.payload_size = 1024;
-    header.session_id = 42;
-    header.reserved = 0;
-
-    auto buffer = protocol::serialize_header(header);
-    protocol::PacketHeader decoded = protocol::deserialize_header(buffer);
-
-    EXPECT_EQ(decoded.command, header.command);
-    EXPECT_EQ(decoded.payload_size, header.payload_size);
-    EXPECT_EQ(decoded.session_id, header.session_id);
-    EXPECT_EQ(decoded.reserved, header.reserved);
-}
-
-TEST(PacketTest, SerializeDeserializeMaxValues) {
-    // Tests 0xFFFFFFFF boundaries across 32-bit fields
-}
-```
-
-### 2. `test_security.cpp`: Cryptographic Verification
-In [Engine/tests/test_security.cpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/tests/test_security.cpp):
-```cpp
-TEST(SecurityTest, GeneratePinBounds) {
-    // Verifies 100 consecutive PINs stay strictly between 1000 and 9999
-    for (int i = 0; i < 100; ++i) {
-        uint16_t pin = security::generate_pin();
-        EXPECT_GE(pin, 1000);
-        EXPECT_LE(pin, 9999);
-    }
-}
-
-TEST(SecurityTest, HashConsistency) {
-    // Verifies deterministic hashing
-    EXPECT_EQ(security::hash_pin("1234"), security::hash_pin("1234"));
-    EXPECT_NE(security::hash_pin("1234"), security::hash_pin("1235"));
-}
-
-TEST(SecurityTest, VerifyPin) {
-    std::string pin = "9999";
-    std::string expected_hash = security::hash_pin(pin);
-    EXPECT_TRUE(security::verify_pin(pin, expected_hash));
-    EXPECT_FALSE(security::verify_pin("1111", expected_hash));
-    EXPECT_FALSE(security::verify_pin("", expected_hash));
-}
-```
-
-### 3. `test_transfer.cpp`: JSON Metadata & Exploit Payloads
-In [Engine/tests/test_transfer.cpp](https://github.com/SawanTeja/FluxDrop/blob/main/Engine/tests/test_transfer.cpp):
-```cpp
-TEST(TransferTest, FileInfoSpecialCharacters) {
-    // Tests Unicode emojis, whitespaces, path traversal patterns, and 64-bit max file size
-    protocol::FileInfo info{"../../etc/passwd \n \t 🚀", 0xFFFFFFFFFFFFFFFF, "application/octet-stream"};
-    nlohmann::json j = info;
-
-    protocol::FileInfo decoded = j.get<protocol::FileInfo>();
-    EXPECT_EQ(decoded.filename, "../../etc/passwd \n \t 🚀");
-    EXPECT_EQ(decoded.size, 0xFFFFFFFFFFFFFFFF);
-    EXPECT_EQ(decoded.mime, "application/octet-stream");
-}
-```
+| Test File | Test Suite & Cases | What It Verifies |
+|---|---|---|
+| [test_packet.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/tests/test_packet.cpp) | `PacketTest`: `SerializeDeserializeHeader`, `SerializeDeserializeMaxValues`, `SerializeDeserializeZeros` (3 tests) | Round-trip `htonl`/`ntohl` fidelity for normal values (`FILE_META`, `1024`, `42`, `0`), unsigned 32-bit max boundaries (`0xFFFFFFFF`), and the all-zero EOF sentinel (`{0,0,0,0}`). |
+| [test_security.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/tests/test_security.cpp) | `SecurityTest`: `GeneratePinBounds`, `HashConsistency`, `HashDifference`, `VerifyPin` (4 tests) | 100 consecutive PINs lie strictly in `[1000, 9999]`; deterministic BLAKE2b output; avalanche difference (`"1234"` vs `"1235"`); `verify_pin()` accepts exact match and rejects wrong/empty strings. |
+| [test_transfer.cpp](file:///home/sawan/Tejashvi/FluxDrop/Engine/tests/test_transfer.cpp) | `TransferTest`: `FileInfoJsonSerialization`, `FileInfoEdgeCases`, `FileInfoSpecialCharacters` (3 tests) | `nlohmann/json` round-trip for normal metadata, empty strings / zero-byte files, and extreme edge cases: traversal strings (`../../etc/passwd`), control whitespace (`\n`, `\t`), UTF-8 emoji (`🚀`), and 64-bit max file size (`0xFFFFFFFFFFFFFFFF`). |
 
 ---
 
-## 5. How to Build and Run Tests
+## 5. Step-by-Step Working of Module 10 (Build & Verification Pipeline)
 
-To compile and execute the test suite:
+Follow these exact steps to compile both `fluxdrop_core` targets and execute the test suite:
 
-```bash
-# 1. Navigate to Engine directory
-cd /home/sawan/Tejashvi/FluxDrop/Engine
+1. **Step 1 — Enter Engine Directory & Create Out-of-Source Build Folder**:
+   ```bash
+   cd /home/sawan/Tejashvi/FluxDrop/Engine
+   mkdir -p build && cd build
+   ```
+2. **Step 2 — Configure CMake (Resolves Boost, libsodium, nlohmann_json, Logger & Fetches GoogleTest)**:
+   ```bash
+   cmake -DBUILD_TESTING=ON ..
+   ```
+   *(Pass `-DCMAKE_BUILD_TYPE=Release` to strip debug logs, or `-DCMAKE_BUILD_TYPE=Debug` to enable `[DIAG]` traces.)*
+3. **Step 3 — Compile Static Library, Shared Library & Unit Tests in Parallel**:
+   ```bash
+   cmake --build . -j$(nproc)
+   ```
+   Outputs generated inside `Engine/build/`:
+   - `libfluxdrop_core.a` (static)
+   - `libfluxdrop_core.so` (shared, on Linux) / `fluxdrop_core.dll` (Windows)
+   - `logger/libfluxdrop_logger.a`
+   - `tests/engine_tests` (GoogleTest executable)
+4. **Step 4 — Run Unit Tests via CTest or Directly**:
+   ```bash
+   ctest --output-on-failure
+   # or run the test binary directly:
+   ./tests/engine_tests
+   ```
+5. **Step 5 — Verify Expected Test Output (10/10 Passed)**:
+   ```text
+   [==========] Running 10 tests from 3 test suites.
+   [----------] 3 tests from PacketTest
+   [  PASSED  ] PacketTest.SerializeDeserializeHeader
+   [  PASSED  ] PacketTest.SerializeDeserializeMaxValues
+   [  PASSED  ] PacketTest.SerializeDeserializeZeros
+   [----------] 4 tests from SecurityTest
+   [  PASSED  ] SecurityTest.GeneratePinBounds
+   [  PASSED  ] SecurityTest.HashConsistency
+   [  PASSED  ] SecurityTest.HashDifference
+   [  PASSED  ] SecurityTest.VerifyPin
+   [----------] 3 tests from TransferTest
+   [  PASSED  ] TransferTest.FileInfoJsonSerialization
+   [  PASSED  ] TransferTest.FileInfoEdgeCases
+   [  PASSED  ] TransferTest.FileInfoSpecialCharacters
+   [==========] 10 tests from 3 test suites ran.
+   [  PASSED  ] 10 tests.
+   ```
 
-# 2. Create build directory
-mkdir -p build && cd build
-
-# 3. Configure with CMake
-cmake -DBUILD_TESTING=ON ..
-
-# 4. Compile core library and test executable
-cmake --build . -j$(nproc)
-
-# 5. Run tests via CTest
-ctest --output-on-failure
-```
-
-Or run the test binary directly:
-```bash
-./tests/fluxdrop_tests
-```
-
-Expected Output:
-```
-[==========] Running 6 tests from 3 test suites.
-[----------] Global test environment set-up.
-[----------] 3 tests from PacketTest
-[ RUN      ] PacketTest.SerializeDeserializeHeader
-[       OK ] PacketTest.SerializeDeserializeHeader (0 ms)
-[ RUN      ] PacketTest.SerializeDeserializeMaxValues
-[       OK ] PacketTest.SerializeDeserializeMaxValues (0 ms)
-[ RUN      ] PacketTest.SerializeDeserializeZeros
-[       OK ] PacketTest.SerializeDeserializeZeros (0 ms)
-[----------] 4 tests from SecurityTest
-[ RUN      ] SecurityTest.GeneratePinBounds
-[       OK ] SecurityTest.GeneratePinBounds (1 ms)
-[ RUN      ] SecurityTest.HashConsistency
-[       OK ] SecurityTest.HashConsistency (0 ms)
-[ RUN      ] SecurityTest.HashDifference
-[       OK ] SecurityTest.HashDifference (0 ms)
-[ RUN      ] SecurityTest.VerifyPin
-[       OK ] SecurityTest.VerifyPin (0 ms)
-[----------] 3 tests from TransferTest
-[ RUN      ] TransferTest.FileInfoJsonSerialization
-[       OK ] TransferTest.FileInfoJsonSerialization (0 ms)
-[ RUN      ] TransferTest.FileInfoEdgeCases
-[       OK ] TransferTest.FileInfoEdgeCases (0 ms)
-[ RUN      ] TransferTest.FileInfoSpecialCharacters
-[       OK ] TransferTest.FileInfoSpecialCharacters (0 ms)
-[----------] Global test environment tear-down
-[==========] 10 tests from 3 test suites ran. (1 ms total)
-[  PASSED  ] 10 tests.
-```
-
----
-
-## Conclusion & Next Steps
-
-You have now completed the entire **FluxDrop Engine Study Guide**! 
-
-You understand:
-1. The layered architecture and component responsibilities.
-2. The stable C ABI interface and how frontends integrate via FFI.
-3. The 16-byte binary wire protocol, endianness conversions, and path sanitization.
-4. Cryptographic PIN generation and BLAKE2b hashing with libsodium.
-5. Boost.Asio stream sockets, socket tuning (`TCP_NODELAY`, keepalives), and interface resolution.
-6. The hybrid 3-tier UDP broadcast/multicast and gateway unicast discovery engine.
-7. 64KB streaming pipelines, 64-bit resume offset encoding, and atomic `.fluxpart` renaming.
-8. The symmetrical bidirectional message loop and concurrent send queues.
-9. Multi-threaded concurrency, atomic state flags, and thread-safe cancellation.
-10. The CMake build system, logging subsystem, and GoogleTest suite.
+Now proceed to the two new masterclass modules:
+- [**Module 11: Computer Networks Concepts Encyclopedia**](file:///home/sawan/Tejashvi/FluxDrop/Engine/Guide/11_computer_networks_concepts_encyclopedia.md) — Every single networking concept in FluxDrop explained from first principles.
+- [**Module 12: End-to-End Step-by-Step System & Packet Walkthrough**](file:///home/sawan/Tejashvi/FluxDrop/Engine/Guide/12_end_to_end_packet_and_module_walkthrough.md) — Chronological full-stack and hex-packet traces across all modules.

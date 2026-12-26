@@ -20,11 +20,11 @@ const PROJECTS = [
   },
   { 
     title: 'FluxDrop P2P Engine', 
-    tag: 'Systems C++', 
-    desc: 'High-performance C++ peer-to-peer file transfer engine, custom binary protocol, Boost.Asio network abstraction, and libsodium cryptography.', 
+    tag: 'Systems C++20', 
+    desc: 'Session-based bidirectional C++20 LAN P2P file transfer engine with binary framing, Boost.Asio sockets, multi-tier UDP discovery, libsodium crypto, and full networking deep dives.', 
     icon: <Terminal size={22} />, 
-    path: '/topic/Projects/fluxdrop-module-01-architecture-overview', 
-    filePath: '/content/Projects/FluxDrop/01_architecture_and_overview.md' 
+    path: '/topic/Projects/fluxdrop-overview-guide', 
+    filePath: '/content/Projects/FluxDrop/README.md' 
   },
   { 
     title: 'Plannify Productivity OS', 
